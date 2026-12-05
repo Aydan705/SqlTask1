@@ -228,17 +228,83 @@ inner join Orders o
 on c.Id = o.CustomerId
 group by c.FirstName, c.LastName
 --10. Hər sifarişin ID-sini, müştərinin adını və sifariş tarixini göstər.
+select o.Id, c.FirstName, o.OrderDate
+from Orders o
+left join Customers c
+on o.CustomerId = c.Id
 
 --11. Hər sifarişdəki məhsulun adını, sayını və sifariş zamanı tətbiq olunan vahid qiymətini göstər.
---12. Ən çox sifariş verən müştərini tap.
---13. Ən çox satılan məhsulu tap. Satış sayını Quantity cəmi əsasında hesabla.
---14. Ödənişi tamamlanmış sifarişləri göstər.
---15. Heç bir sifariş verməmiş müştəriləri tap.
---16. Heç bir sifarişdə istifadə edilməyən məhsulları tap.
---17. Hər sifarişin ümumi məbləğini OrderItems məlumatlarından (Quantity × UnitPrice) hesabla.
---18. Orta məhsul qiymətindən baha olan məhsulları subquery istifadə edərək tap.
---19. Son 30 gün ərzində verilmiş sifarişləri göstər.
---20. Ən çox gəlir gətirən kateqoriyanı tap. Gəliri sifariş sətirlərindəki Quantity × UnitPrice əsasında hesabla.
+select oi.OrderId, p.Name, oi.Quantity, oi.UnitPrice
+from OrderItems oi
+inner join Products p
+on oi.ProductId = p.Id
 
+--12. Ən çox sifariş verən müştərini tap.
+select top (1) with ties c.FirstName, c.LastName, count(o.Id) OrderCount
+from Customers c
+inner join Orders o
+on c.Id = o.CustomerId
+group by c.Id, c.FirstName, c.LastName
+order by count(o.Id) desc
+
+--13. Ən çox satılan məhsulu tap. Satış sayını Quantity cəmi əsasında hesabla.
+select top (1) with ties p.Name, sum(oi.Quantity) TotalQuantity
+from Products p
+inner join OrderItems oi
+on p.Id = oi.ProductId
+group by p.Id, p.Name
+order by sum(oi.Quantity) desc
+
+--14. Ödənişi tamamlanmış sifarişləri göstər.
+select o.*
+from Orders o
+inner join Payments p
+on o.Id = p.OrderId
+where p.PaymentStatus = 'Paid'
+
+--15. Heç bir sifariş verməmiş müştəriləri tap.
+select c.*
+from Customers c
+left join Orders o
+on c.Id = o.CustomerId
+where o.Id is null
+
+--16. Heç bir sifarişdə istifadə edilməyən məhsulları tap.
+select p.*
+from Products p
+left join OrderItems oi
+on p.Id = oi.ProductId
+where oi.Id is null
+
+--17. Hər sifarişin ümumi məbləğini OrderItems məlumatlarından (Quantity × UnitPrice) hesabla.
+select o.Id, coalesce(sum(oi.Quantity * oi.UnitPrice), 0) TotalAmount
+from Orders o
+left join OrderItems oi
+on o.Id = oi.OrderId
+group by o.Id
+
+--18. Orta məhsul qiymətindən baha olan məhsulları subquery istifadə edərək tap.
+select *
+from Products
+where Price > (
+    select avg(Price)
+    from Products
+)
+
+--19. Son 30 gün ərzində verilmiş sifarişləri göstər.
+select *
+from Orders
+where OrderDate >= dateadd(day, -30, sysdatetime())
+and OrderDate <= sysdatetime()
+
+--20. Ən çox gəlir gətirən kateqoriyanı tap. Gəliri sifariş sətirlərindəki Quantity × UnitPrice əsasında hesabla.
+select top (1) with ties c.Name, sum(oi.Quantity * oi.UnitPrice) TotalRevenue
+from Categories c
+inner join Products p
+on c.Id = p.CategoryId
+inner join OrderItems oi
+on p.Id = oi.ProductId
+group by c.Id, c.Name
+order by sum(oi.Quantity * oi.UnitPrice) desc
 
 
